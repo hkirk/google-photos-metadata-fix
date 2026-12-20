@@ -24,36 +24,37 @@ This project was inspired by [MetadataFixer.com](https://metadatafixer.com/), wh
 
 ## Dependencies
 
-* python3 (sometimes called python)
-* pip3 (sometimes called pip)
-* poetry (you can install this with `pip3 install poetry` after you install pip3)
-* git (optional)
+* python3 (3.11+) and pip3
+* poetry (`pip3 install poetry`) or just `pip3 install exif filedate filetype Pillow pillow-heif progressbar2 python-dateutil python-utils Unidecode`
+* [exiftool](https://exiftool.org) (recommended): needed to embed dates/GPS in videos, PNG, HEIC etc. Without it those files only get file dates. JPEGs work without it. Install with `apt install libimage-exiftool-perl` or `brew install exiftool`, and check with `exiftool -ver`.
 
 ## How to use it
 
-To fix your metadata, follow these steps:
-
-1. Clone this repo to your machine, then `cd` into it:
+1. Download all Takeout zips (`takeout-...-001.zip`, `-002.zip`, ...) into one folder.
+2. Extract **all** of them into the **same** folder so they merge into one `Takeout/` tree. A photo's JSON sidecar can be in a different zip than the photo, so do not process zips one at a time:
+```
+$ mkdir merged && cd merged
+$ for z in /path/to/takeout-*.zip; do unzip -o "$z"; done
+```
+3. Clone this repo and install dependencies:
 ```
 $ git clone https://github.com/joshua-holmes/google-photos-metadata-fix.git
 $ cd google-photos-metadata-fix
+$ python3 -m venv .venv && source ./.venv/bin/activate
+$ poetry install
 ```
-If you don't have `git`, feel free to download this repo as a zip file using GitHub's green "Code" button above.
-
-2. Run `python3 -m venv .venv && source ./.venv/bin/activate` to enter into a virtual environment. This just ensures your dependencies are installed in a known location in case you want to delete them after using this script. This "known location" will be listed in the terminal after you run this command.
-3. Run `poetry install` to install Python dependencies for this project.
-4. Run `python3 run.py /path/to/my/directory/takeout.zip` where `takeout.zip` is the zip file that Google gives you when you download the export.
-5. You should now see a new `takeout/` directory right next to your `takeout.zip` file that you downloaded from Google.
+4. Run it on the merged folder (a single zip also works). Set `TZ` to the timezone you took the photos in, since EXIF has no timezone field and the script otherwise uses this machine's timezone:
 ```
-/path/to/my/directory/
-    takeout/
-    takeout.zip
+$ TZ=Europe/Copenhagen python3 run.py /path/to/merged
 ```
-Feel free to delete the `takeout.zip` file to conserve space! All the photos from `takeout.zip` have already been extracted, had the metadata applied and saved in the new `takeout/` directory.
+Answer the two prompts: fix wrong file extensions (e.g. `.AVI` that is really MP4) and convert HEIC to JPG (optional).
+5. Check the summary: it prints how many sidecars were matched and lists any files exiftool could not write. If it warns that exiftool is missing, install it and rerun.
+6. Upload the contents of `merged/Takeout/Google Photos/`. Leftover `.json` files (sidecars for photos that are in other zips, and album `metadata.json`) are harmless. Remove them first with `find merged -name '*.json' -delete` if your uploader complains.
 
-Alternatively, you can extract the directory yourself and run the script on `/path/to/my/directory/takeout/` if you prefer to run the script on an extracted directory instead of a zip file.
-
-That's it!
+### What gets written
+* Date taken, GPS (latitude, longitude, altitude) and description from the JSON sidecar, plus file modified/created dates.
+* Photos with no sidecar anywhere keep whatever metadata they already have.
+* The script modifies files in place. Keep your original zips until you have checked the result.
 
 ## Development
 If you want to help make this project better, thank you! To utilize this repos testing environment:
