@@ -44,9 +44,12 @@ def is_heic(img_path: str) -> bool:
     return bool(kind) and kind.mime == "image/heic"
 
 
-def convert_heic_to_jpg(img_path: str) -> str:
+def convert_heic_to_jpg(img_path: str) -> Optional[str]:
     dirname, prefix, ext = get_file_details(img_path)
     jpg_path = f"{dirname}{'/' if dirname else ''}{prefix}.jpg"
+    if os.path.exists(jpg_path):
+        print(f"Skipped (target exists): {prefix + ext} -> {prefix}.jpg")
+        return None
 
     register_heif_opener()
     with ImagePIL.open(img_path) as f:
@@ -71,6 +74,9 @@ def fix_incorrect_extension(img_path) -> Optional[str]:
 
     if img_fmt and ext[1:].lower() != img_fmt.lower():
         new_img_path = f"{dirname}{'/' if dirname else ''}{prefix}.{img_fmt.lower()}"
+        if os.path.exists(new_img_path):
+            print(f"Skipped (target exists): {prefix + ext} -> {prefix}.{img_fmt.lower()}")
+            return None
         os.rename(img_path, new_img_path)
         _, new_prefix, new_ext = get_file_details(new_img_path)
         _, old_prefix, old_ext = get_file_details(img_path)

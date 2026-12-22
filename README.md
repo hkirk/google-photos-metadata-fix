@@ -47,9 +47,16 @@ $ poetry install
 ```
 $ TZ=Europe/Copenhagen python3 run.py /path/to/merged
 ```
-Answer the two prompts: fix wrong file extensions (e.g. `.AVI` that is really MP4) and convert HEIC to JPG (optional).
+Answer the two prompts. **Answer `y` to fixing wrong file extensions**: Takeout has files like `.AVI`, `.heic` or `.webp` that are really MP4/JPEG, and exiftool cannot write metadata to them unless they are renamed. If a file's correct name already exists, it is skipped, never overwritten. Converting HEIC to JPG is optional.
 5. Check the summary: it prints how many sidecars were matched and lists any files exiftool could not write. If it warns that exiftool is missing, install it and rerun.
 6. Upload the contents of `merged/Takeout/Google Photos/`. Leftover `.json` files (sidecars for photos that are in other zips, and album `metadata.json`) are harmless. Remove them first with `find merged -name '*.json' -delete` if your uploader complains.
+
+### If you ran with "fix extensions = no" by mistake
+The sidecars of files exiftool could not write are already consumed, so a plain rerun does nothing. Restore them and rerun only the affected folders:
+```
+$ python3 tools/restore_mismatched_sidecars.py /path/to/merged '/path/to/takeout-*.zip'
+$ while IFS= read -r d; do printf 'y\nn\n' | TZ=Europe/Copenhagen python3 run.py "$d"; done < mismatch_folders.txt
+```
 
 ### What gets written
 * Date taken, GPS (latitude, longitude, altitude) and description from the JSON sidecar, plus file modified/created dates.

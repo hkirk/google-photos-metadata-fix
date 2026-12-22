@@ -109,3 +109,16 @@ class TestGetFiles:
         os.remove(cls.zip_path)
         tft.remove_dir(f"{CUR_DIR}/{cls.zip_prefix}")
 
+
+
+def test_fix_incorrect_extension_never_overwrites(tmp_path):
+    from PIL import Image
+    real_jpg = tmp_path / "IMG_1.jpg"
+    Image.new("RGB", (8, 8), "red").save(real_jpg)
+    fake_heic = tmp_path / "IMG_1.heic"
+    Image.new("RGB", (8, 8), "blue").save(fake_heic, format="JPEG")
+    before = real_jpg.read_bytes()
+
+    assert file_utils.fix_incorrect_extension(str(fake_heic)) is None
+    assert real_jpg.read_bytes() == before
+    assert fake_heic.exists()
