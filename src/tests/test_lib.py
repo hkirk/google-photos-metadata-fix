@@ -54,3 +54,20 @@ class TestApplyFileFixes:
             "images": {"TEST_HEIC.jpg"}
         }}}
 
+
+
+def test_jpeg_without_exif_block_gets_capture_date(tmp_path):
+    import json, shutil, subprocess
+    import pytest
+    from PIL import Image
+    if not shutil.which("exiftool"):
+        pytest.skip("exiftool not installed")
+    img = tmp_path / "a.jpg"
+    Image.new("RGB", (8, 8)).save(img)  # JPEG with no Exif block at all
+    sidecar = tmp_path / "a.jpg.json"
+    sidecar.write_text(json.dumps({"photoTakenTime": {"timestamp": "1309810175"},
+                                   "geoData": {"latitude": 56.17, "longitude": 10.13, "altitude": 0.0}}))
+    lib.apply_metadata(str(img), str(sidecar))
+    out = subprocess.run(["exiftool", "-s3", "-DateTimeOriginal", "-GPSLatitude", str(img)],
+                         capture_output=True, text=True).stdout.split("\n")
+    assert out[0] != "" and out[1] != ""

@@ -40,18 +40,21 @@ def __set_gps(image, geo: dict):
                                   else GpsAltitudeRef.BELOW_SEA_LEVEL)
 
 
-def __apply_exif(img_fname: str, dt: datetime, md: dict):
+def __apply_exif(img_fname: str, dt: datetime, md: dict) -> bool:
+    """Returns True if the capture date (DateTimeOriginal) was written."""
     fmt = "%Y:%m:%d %H:%M:%S"
     dt_str = dt.strftime(fmt)
 
     try:
         with open(img_fname, "rb") as f:
             image = ImageExif(f)
+        date_ok = True
         for attr in ("datetime", "datetime_original", "datetime_digitized"):
             try:
                 setattr(image, attr, dt_str)
             except Exception:
-                pass
+                if attr == "datetime_original":
+                    date_ok = False
         try:
             __set_gps(image, md.get("geoData") or md.get("geoDataExif") or {})
         except Exception:
@@ -64,8 +67,9 @@ def __apply_exif(img_fname: str, dt: datetime, md: dict):
                 pass
         with open(img_fname, "wb") as f:
             f.write(image.get_file())
+        return date_ok
     except Exception:
-        pass
+        return False
 
 
 def __apply_os_metadata(img_fname: str, dt: datetime):
@@ -91,12 +95,14 @@ def apply_metadata(img_path: str, json_path: str):
     dt = datetime.fromtimestamp(time_num)
 
     ext = os.path.splitext(img_path)[1].lower()
-    if ext in (".jpg", ".jpeg"):
-        __apply_exif(img_path, dt, md)
-    elif exiftool_utils.is_available():
+    use_exiftool = ext not in (".jpg", ".jpeg")
+    if not use_exiftool and not __apply_exif(img_path, dt, md):
+        # The Python exif library cannot add dates to some JPEGs (e.g. with no Exif block)
+        use_exiftool = True
+    if use_exiftool and exiftool_utils.is_available():
         if not exiftool_utils.apply(img_path, ext, time_num, md):
             exiftool_failures.append(img_path)
-    else:
+    elif use_exiftool and ext not in (".jpg", ".jpeg"):
         global _warned_no_exiftool
         if not _warned_no_exiftool:
             print("WARNING: exiftool not found on PATH; non-JPEG files (videos, PNG, HEIC, ...) "
