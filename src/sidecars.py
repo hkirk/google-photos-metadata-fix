@@ -28,9 +28,11 @@ def _is_sidecar(fname: str) -> bool:
 def _title(path: str) -> Optional[str]:
     try:
         with open(path) as f:
-            return json.load(f).get("title")
+            title = json.load(f).get("title")
     except Exception:
         return None
+    # Some sidecars have a missing or non-string title; ignore those
+    return title if isinstance(title, str) and title else None
 
 
 def normalize_sidecars(root: str) -> int:
