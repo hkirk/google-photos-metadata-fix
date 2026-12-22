@@ -56,14 +56,16 @@ class TestApplyFileFixes:
 
 
 
-def test_jpeg_without_exif_block_gets_capture_date(tmp_path):
+def test_jpeg_with_minimal_exif_gets_capture_date(tmp_path):
     import json, shutil, subprocess
     import pytest
     from PIL import Image
     if not shutil.which("exiftool"):
         pytest.skip("exiftool not installed")
     img = tmp_path / "a.jpg"
-    Image.new("RGB", (8, 8)).save(img)  # JPEG with no Exif block at all
+    exif = Image.Exif()
+    exif[305] = "Picasa"  # only IFD0 tags, no Exif sub-IFD (typical of Picasa-edited files)
+    Image.new("RGB", (8, 8)).save(img, exif=exif)
     sidecar = tmp_path / "a.jpg.json"
     sidecar.write_text(json.dumps({"photoTakenTime": {"timestamp": "1309810175"},
                                    "geoData": {"latitude": 56.17, "longitude": 10.13, "altitude": 0.0}}))
